@@ -150,6 +150,9 @@ document.addEventListener('menuNavigatingClose', () => {
 
 let defaultTransititonContainer = createTransitionContainer()
 
+//Cover label overrides — namespace stays the internal page ID, this is just the on-screen text
+const TRANSITION_LABELS = { roster: 'team' }
+
 let { views: pageViews, instances: pageInstances } = createViews([
     {
         //MAIN PAGE
@@ -330,7 +333,7 @@ barba.init({
                         //Set on THIS cover container (it's remove()/recreate()d on main entry, so a global
                         //querySelector can hit a stale node)
                         let text = defaultTransititonContainer.querySelector(".transition-container-content-text")
-                        if (text) text.innerText = (data.next.namespace || '').toUpperCase()
+                        if (text) text.innerText = (TRANSITION_LABELS[data.next.namespace] || data.next.namespace || '').toUpperCase()
 
                         let startCover = () => leaveAnimation(data.current.container, defaultTransititonContainer, resolve)
 
@@ -512,6 +515,10 @@ function revealPageContent(container) {
         pageInstances.services.revealMainScreen()
     } else if (namespace === 'about' && pageInstances.about) {
         pageInstances.about.revealMainScreen()
+    } else if (namespace === 'archive' && pageInstances.archive) {
+        pageInstances.archive.revealMainScreen()
+    } else if (namespace === 'project' && pageInstances.project) {
+        pageInstances.project.revealMainScreen()
     }
 }
 

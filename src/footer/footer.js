@@ -57,6 +57,8 @@ export class Footer {
     scrollToFooter() {
 
         this.bookingButton.addEventListener('click', () => {
+            //Close the menu first — its close calls lenis.start(), which the stop() below then overrides
+            document.dispatchEvent(new CustomEvent('menuCloseRequest'))
             this.lenis.stop()
             this.lenis.scrollTo(this.footer, {
                 force: true,

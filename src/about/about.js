@@ -60,6 +60,10 @@ export class AboutPage extends BasePage {
 
     setup() {
 
+        //Barba moves the page in from a parsed document, so the embed's autoplay attribute doesn't fire — start it manually
+        let experienceVideo = this.container.querySelector('.experience-content-video-container video')
+        experienceVideo?.play()?.catch((error) => console.log(error))
+
         this.videoTimeline.set(this.video, { scale: 0.25, duration: 50 })
         this.videoTimeline.to(this.video, { scale: 1, duration: 50 })
 

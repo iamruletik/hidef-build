@@ -204,6 +204,20 @@ export class Menu {
             closeContainer()
         })
 
+        //Full close while staying on this page — button toggle, or an outside request (booking button)
+        const closeInPlace = () => {
+            closeMenu(false)
+            this.buttonTl.reverse()
+            menuOpen = false
+            lenis.start()
+            document.dispatchEvent(menuEvents.closeMenu)
+        }
+
+        //Anything outside the menu that needs it shut (e.g. footer booking scroll) dispatches this
+        document.addEventListener('menuCloseRequest', () => {
+            if (menuOpen) closeInPlace()
+        })
+
         //Click on Button
         this.menuButton.addEventListener('click', (e) => {
             //Ignore clicks while the open/close is still playing — spamming play/reverse leaves things half-set
@@ -220,11 +234,7 @@ export class Menu {
 
             } else if (menuOpen) {
 
-                closeMenu(false)
-                this.buttonTl.reverse()
-                menuOpen = false
-                lenis.start()
-                document.dispatchEvent(menuEvents.closeMenu)
+                closeInPlace()
 
             }
 
