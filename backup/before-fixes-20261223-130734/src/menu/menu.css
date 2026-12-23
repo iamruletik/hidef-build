@@ -1,0 +1,54 @@
+#menu-icon-line-top,
+#menu-icon-line-bottom {
+    transform-origin: center;
+    transform-box: fill-box;
+}
+
+.menu-large-link {
+    position: relative;
+}
+
+/* Driven by GSAP via the --arrow-o custom property on the link (pseudo-elements can't be animated directly) */
+.menu-large-link::before {
+    opacity: var(--arrow-o, 0);
+}
+
+.menu-large-link::after {
+    font-family: Martian Mono, Arial, sans-serif;
+    font-variation-settings: "wght" 250, "wdth" 75;
+    font-size: 0.875rem;
+    line-height: 1;
+    padding-top: 0.125rem;
+    content: "0" counter(menu-large-link);
+    opacity: var(--arrow-o, 0);
+}
+
+@media (max-width: 991px) {
+    .menu-large-link::after {
+        content: none;
+    }
+
+    .menu-content-contacts-socials {
+        display: contents;
+    }
+}
+
+/* ≤991: the email is CMS-driven, so swap the label in CSS instead of editing the text node.
+   font-size:0 collapses the address to zero width so the link shrinks to fit; ::before renders
+   "EMAIL" at its own explicit size (it can't inherit — parent is 0). Adjust 1rem to match the link. */
+@media (max-width: 991px) {
+    .menu-mail-link .link-element>div:not(.link-element-arrow) {
+        font-size: 0;
+    }
+
+    .menu-mail-link .link-element>div:not(.link-element-arrow)::before {
+        content: "EMAIL";
+        font-size: 1rem;
+    }
+}
+
+/* Clip the moving background and backdrop filter together. */
+.is-safari .menu_button .default-button {
+    border-radius: 0;
+    clip-path: inset(0 round .25rem);
+}

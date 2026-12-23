@@ -146,7 +146,11 @@ export class ArchivePage extends BasePage {
 
             if (this.description) {
                 gsap.set(this.description, { autoAlpha: 1 })
-                addLineReveal(mainScreenTimeline, this.description, { position: 0 })
+                if (window.matchMedia('(max-width: 991px)').matches) {
+                    this.description.querySelectorAll('br').forEach(lineBreak => lineBreak.replaceWith(' '))
+                }
+                let descriptionSplit = addLineReveal(mainScreenTimeline, this.description, { position: 0 })
+                mainScreenTimeline.call(() => descriptionSplit.revert())
             }
 
             if (this.listFadeTargets.length) {

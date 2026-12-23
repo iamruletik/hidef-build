@@ -6,9 +6,9 @@ import { gsap, SplitText } from './gsap'
 //the text in extra divs, which multiplies those pseudo-elements. Use addItemReveal for those.
 //linesClass is opt-in: pass 'reveal-line' only for tight-line-height headlines whose glyphs would clip
 //against the mask (see general.css) — it adds padding that looks wrong on normal-line-height text.
-export function addLineReveal(tl, targets, { duration = 0.8, stagger = 0.05, ease = 'power2.out', position, linesClass } = {}) {
+export function addLineReveal(tl, targets, { duration = 0.8, stagger = 0.05, ease = 'power2.out', position, linesClass, offset = 100 } = {}) {
     let split = new SplitText(targets, { type: 'lines', mask: 'lines', ...(linesClass ? { linesClass } : {}) })
-    tl.from(split.lines, { yPercent: 100, duration, stagger, ease }, position)
+    tl.from(split.lines, { yPercent: offset, duration, stagger, ease }, position)
     return split
 }
 

@@ -4,6 +4,7 @@ html.lenis,
   }
 
   .lenis:not(.lenis-autoToggle).lenis-stopped {
+    overflow: hidden;
     overflow: clip;
   }
 

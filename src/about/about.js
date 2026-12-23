@@ -1,6 +1,10 @@
-import { gsap, ScrollTrigger } from '../core/gsap'
+import { gsap, ScrollTrigger, SplitText } from '../core/gsap'
 import { BasePage } from '../core/BasePage'
 import { addLineReveal, addItemReveal } from '../core/textReveal'
+
+const QUALITY_EXIT_CLEARANCE = 100
+const QUALITY_IMAGE_STAGGER = 0.10
+const QUALITY_IMAGE_EASE_STRENGTHS = [0.8, 0.6, 0.4, 0.2]
 
 export class AboutPage extends BasePage {
 
@@ -10,19 +14,22 @@ export class AboutPage extends BasePage {
         this.experienceContent = document.querySelector(".experience-content")
         this.mainContainer = document.querySelector(".about-content-wrapper")
         this.wheelContainer = document.querySelector(".wheel-content")
-        this.wheelSvg = document.querySelector(".wheel-svg")
-        this.bigImageWrapper = document.querySelector(".quality-content-wrapper")
+        this.wheelSvg = barbaContainer.querySelector(".wheel-svg")
+        this.bigImageWrapper = barbaContainer.querySelector(".quality-content-wrapper")
         this.qualityImages = ["apic-1", "apic-2", "apic-3", "apic-4"]
             .map((className) => this.bigImageWrapper.querySelector(`.${className}`))
 
         //Wrapped in ctx.add so gsap.context actually tracks these — they're built here in the
         //constructor rather than setup(), which is the one place ctx.add can't just wrap a whole method
         this.ctx.add(() => {
+            let videoSection = this.experienceContent.querySelector('.experience-content-video')
             this.videoTimeline = gsap.timeline({
                 scrollTrigger: {
                     trigger: this.experienceContent,
                     scrub: true,
-                    start: "top top",
+                    start: () => window.matchMedia('(max-width: 991px)').matches && videoSection
+                        ? `bottom-=${videoSection.offsetHeight} bottom`
+                        : "top top",
                     end: "bottom bottom",
                     //markers: true
                 }
@@ -36,57 +43,85 @@ export class AboutPage extends BasePage {
                     //markers: true
                 }
             })
-            this.bigImageTimeline = gsap.timeline({
-                scrollTrigger: {
-                    trigger: this.bigImageWrapper,
-                    scrub: true,
-                    start: "top center",
-                    end: "bottom bottom",
-                    //markers: true
-                }
-            })
-            this.qualityImagesTimeline = gsap.timeline({
-                scrollTrigger: {
-                    trigger: this.bigImageWrapper,
-                    scrub: true,
-                    start: "top bottom",
-                    end: "+=400%",
-                    //markers: true
-                }
-            })
+
         })
     }
 
 
+    addMaskedLines(timeline, targets, options) {
+        let split = addLineReveal(timeline, targets, { linesClass: 'about-line', ...options, offset: 140 })
+        timeline.call(() => split.revert())
+        return split
+    }
+
     setup() {
 
-        //Barba moves the page in from a parsed document, so the embed's autoplay attribute doesn't fire — start it manually
-        let experienceVideo = this.container.querySelector('.experience-content-video-container video')
-        experienceVideo?.play()?.catch((error) => console.log(error))
+        let video = this.container.querySelector('.experience-content-video-container video')
+        if (video) {
+            video.autoplay = false
+            this.experienceVideo = video
+            let visible = false
+            let syncPlayback = () => {
+                if (visible && !document.hidden) video.play()?.catch(() => {})
+                else video.pause()
+            }
+            this.addListener(document, 'visibilitychange', syncPlayback)
+            this.addObserver(new IntersectionObserver(([entry]) => {
+                visible = entry.isIntersecting
+                syncPlayback()
+            })).observe(video)
+        }
 
-        this.videoTimeline.set(this.video, { scale: 0.25, duration: 50 })
+        this.ctx.add(() => gsap.set(this.video, { scale: 0.25 }))
         this.videoTimeline.to(this.video, { scale: 1, duration: 50 })
 
 
         this.wheelTimeline.to(this.video, { scale: 0.5, duration: 39 })
         this.wheelTimeline.to(this.mainContainer, { backgroundColor: "#0c0c0c", duration: 1 }, "<")
-        this.wheelTimeline.fromTo(this.wheelSvg, { rotation: 60 }, { rotation: -120, duration: 60 }, "<")
+        this.wheelTimeline.fromTo(this.wheelSvg, { '--wheel-angle': '60deg' }, { '--wheel-angle': '-120deg', duration: 60 }, "<")
         this.wheelTimeline.set(this.mainContainer, { backgroundColor: "#ffffff" })
 
-        //Distinct end distance + duration per image so they travel different amounts at
-        //different rates within the same scrubbed range — that's what reads as parallax.
-        //translateY (via gsap's y shorthand) instead of bottom so this doesn't depend on
-        //the element actually being position: absolute — transforms work regardless.
-        const travelDistances = ["80vh", "140vh", "100vh", "120vh"]
-        const durations = [40, 65, 30, 55]
-
-        this.qualityImagesTimeline.fromTo(this.qualityImages,
-            { y: "100vh" },
-            {
-                y: (i) => `-${travelDistances[i]}`,
-                duration: (i) => durations[i],
-                stagger: 10
-            }, 0)
+        this.ctx.add(() => {
+            let media = gsap.matchMedia()
+            media.add({ mobile: '(max-width: 991px)', desktop: '(min-width: 992px)' }, context => {
+                let mobile = context.conditions.mobile
+                const timeline = gsap.timeline({
+                    scrollTrigger: {
+                        trigger: this.bigImageWrapper,
+                        scrub: true,
+                        start: 'top bottom',
+                        end: 'bottom bottom',
+                        invalidateOnRefresh: true,
+                        onToggle: ({ isActive }) => {
+                            if (!mobile) return
+                            for (let image of this.qualityImages) {
+                                if (image) image.style.willChange = isActive ? 'transform' : ''
+                            }
+                        }
+                    }
+                })
+                const duration = 1 - QUALITY_IMAGE_STAGGER * (this.qualityImages.length - 1)
+                this.qualityImages.forEach((image, index) => {
+                    if (!image) return
+                    let stickyContainer = image.closest('.quality-content-container') || image.parentElement
+                    let strength = QUALITY_IMAGE_EASE_STRENGTHS[index]
+                    timeline.fromTo(image, { y: () => window.innerHeight }, {
+                        y: () => {
+                            let bottom = image.getBoundingClientRect().bottom - stickyContainer.getBoundingClientRect().top
+                            return gsap.getProperty(image, 'y') - bottom - QUALITY_EXIT_CLEARANCE
+                        },
+                        force3D: mobile ? true : 'auto',
+                        duration,
+                        ease: progress => progress + strength * progress * (1 - progress),
+                        immediateRender: true
+                    }, index * QUALITY_IMAGE_STAGGER)
+                })
+                return () => {
+                    if (mobile) this.qualityImages.forEach(image => image?.style.removeProperty('will-change'))
+                }
+            })
+            return () => media.revert()
+        })
 
         //Splitting this early (right on mount) measures line breaks against mobile layout that isn't
         //settled yet — waiting on fonts didn't fix it, so the real split is deferred all the way to
@@ -109,8 +144,15 @@ export class AboutPage extends BasePage {
 
         if (experienceLineTargets.length) {
             this.ctx.add(() => {
-                let experienceRevealTimeline = gsap.timeline({ paused: true })
-                addLineReveal(experienceRevealTimeline, experienceLineTargets, { position: 0 })
+                let experienceSplit = new SplitText(experienceLineTargets, {
+                    type: 'lines', mask: 'lines', linesClass: 'about-line'
+                })
+                gsap.set(experienceSplit.lines, { yPercent: 140 })
+                const experienceRevealTimeline = gsap.timeline({ paused: true })
+                experienceRevealTimeline.to(experienceSplit.lines, {
+                    yPercent: 0, duration: 0.8, stagger: 0.05, ease: 'power2.out'
+                })
+                experienceRevealTimeline.call(() => experienceSplit.revert())
 
                 ScrollTrigger.create({
                     trigger: this.experienceContent,
@@ -132,7 +174,7 @@ export class AboutPage extends BasePage {
         if (qualityContent && qualityLineTargets.length) {
             this.ctx.add(() => {
                 let qualityRevealTimeline = gsap.timeline({ paused: true })
-                addLineReveal(qualityRevealTimeline, qualityLineTargets, { position: 0 })
+                this.addMaskedLines(qualityRevealTimeline, qualityLineTargets, { position: 0 })
 
                 ScrollTrigger.create({
                     trigger: qualityContent,
@@ -160,7 +202,7 @@ export class AboutPage extends BasePage {
                 //Force block for the same reason as the description text below — SplitText assumes normal
                 //block text flow when it inserts each line as a direct child of the split target
                 headline.style.display = 'block'
-                let headlineSplit = addLineReveal(mainScreenTimeline, headline, { position: 0, linesClass: 'about-headline-header-line' })
+                let headlineSplit = this.addMaskedLines(mainScreenTimeline, headline, { position: 0, linesClass: 'about-headline-header-line' })
                 //text-indent only meant for the visual first line, but SplitText turns each line into
                 //its own block box, and text-indent inherits into all of them — reset it past line 1
                 headlineSplit.lines.slice(1).forEach((line) => { line.style.textIndent = '0' })
@@ -176,7 +218,7 @@ export class AboutPage extends BasePage {
                 //inserts each line as a direct child, and flex items size to content instead of stretching
                 //full-width like block children do, which is what was causing the mis-wrapped/gappy lines
                 visibleDescriptionText.style.display = 'block'
-                addLineReveal(mainScreenTimeline, visibleDescriptionText, { position: 0 })
+                this.addMaskedLines(mainScreenTimeline, visibleDescriptionText, { position: 0 })
             }
 
             let categoryItems = this.container.querySelectorAll('.about-headline-category')
@@ -188,4 +230,8 @@ export class AboutPage extends BasePage {
     }
 
 
+    destroy() {
+        this.experienceVideo?.pause()
+        super.destroy()
+    }
 }

@@ -14,12 +14,12 @@ export class Footer {
         this.footerLogoInstance = document.querySelector('.footer-logo-instance-stretched')
         this.footerTrigger = document.querySelector('.footer-content-grid')
         this.footerEndTrigger = document.querySelector('.footer-content-container')
-        this.footerTimeline = gsap.timeline()
         this.footerDummy = document.querySelector('.footer-dummy')
     }
 
     setup(lenis) {
         this.lenis = lenis
+        this.setHomeLayout(document.querySelector('[data-barba="container"]'))
 
         new SlimSelect({
             select: '#feedback',
@@ -29,18 +29,19 @@ export class Footer {
             }
         })
 
-        this.footerTimeline.to(this.footerLogoInstance, {
-            scrollTrigger: {
-                trigger: this.footerTrigger,
-                endTrigger: this.footerEndTrigger,
-                start: 'bottom bottom',
-                end: 'bottom bottom',
-                //markers: true,
-                scrub: true,
-                refreshPriority: 1
-            },
-            height: '100%',
-            ease: "none"
+        gsap.matchMedia().add('(min-width: 992px)', () => {
+            gsap.to(this.footerLogoInstance, {
+                scrollTrigger: {
+                    trigger: this.footerTrigger,
+                    endTrigger: this.footerEndTrigger,
+                    start: 'bottom bottom',
+                    end: 'bottom bottom',
+                    scrub: true,
+                    refreshPriority: 1
+                },
+                height: '100%',
+                ease: "none"
+            })
         })
 
         if (this.footerDummy) { this.addLinksToFooter() }
@@ -52,6 +53,10 @@ export class Footer {
 
         this.scrollToFooter()
 
+    }
+
+    setHomeLayout(container) {
+        this.footer.classList.toggle('is-home', container?.dataset.barbaNamespace === 'main')
     }
 
     scrollToFooter() {
@@ -67,10 +72,12 @@ export class Footer {
         })
 
         gsap.to(this.bookingButton, {
-            yPercent: 200,
+            yPercent: 100,
+            y: () => (parseFloat(getComputedStyle(this.bookingButton).bottom) || 0) + 2,
             ease: 'expo.inOut',
             scrollTrigger: {
                 trigger: this.footer,
+                invalidateOnRefresh: true,
                 start: 'top bottom',
                 toggleActions: 'play none none reverse',
             }

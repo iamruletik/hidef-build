@@ -2,6 +2,15 @@ const path = require("path")
 
 module.exports = {
   mode: "production",
+  devServer: {
+    client: false,
+    hot: false,
+    liveReload: false,
+    allowedHosts: ["localhost"],
+    headers: {
+      "Access-Control-Allow-Origin": "https://hidef-test.webflow.io",
+    },
+  },
   entry: {
     ["global"]: "./src/index.js",
   },
@@ -16,6 +25,12 @@ module.exports = {
   },
   module: {
     rules: [
+      {
+        test: /\.m?js$/,
+        loader: 'esbuild-loader',
+        options: { target: ['es2020', 'safari14'], supported: { destructuring: true } },
+      },
+      { test: /\.webp$/, type: 'asset/resource' },
       {
         test: /\.css$/i,
         use: ["style-loader", "css-loader"],

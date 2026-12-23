@@ -1,47 +1,151 @@
-import { gsap, SplitText } from './gsap'
+import { setupServiceFolders } from './serviceCounts'
+import { gsap, SplitText, ScrollTrigger } from './gsap'
 import Swiper from 'swiper'
 import { Navigation, Pagination, Autoplay } from 'swiper/modules'
 import 'swiper/css'
 import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 
-//Shared pinned-folder behavior for the main page and the services page. `page` is the BasePage
-//instance (needs .container, .lenis, addListener/addObserver/addSwiper) so all resources are tracked
-//and torn down on navigation. Each page keeps its own pin timeline / container animations — this only
-//covers the parts that are identical: the slider, the content reveal, autoplay-on-view, and the snap.
+const BOOKING_CLEARANCE_REM = 4
+const PARALLAX_REM = 2
+const PIN_OFFSET = 0.1
+const MOBILE_QUERY = '(max-width: 991px)'
 
-//Size the slider, build the cursor slider, and reveal the folder's content (with autoplay) once it
-//scrolls into view. Call after the folder is in its final position so measurements are correct.
-export function prepareFolder(page, folder) {
-    let content = folder.querySelector('.service-content')
-    let name = content.querySelector('.service-content-name')
-    let slider = content.querySelector('.service-content-slider')
-    let right = content.querySelector('.service-content-right')
-
-    let contentGap = parseInt(window.getComputedStyle(right).gap, 10)
-    let nameHeight = name.offsetHeight
-    let contentPaddingBottom = parseInt(window.getComputedStyle(content).paddingBottom, 10)
-    let contentPaddingTop = parseInt(window.getComputedStyle(content).paddingTop, 10)
-    let sliderNewHeight = content.offsetHeight - nameHeight - contentGap - contentPaddingBottom - contentPaddingTop
-
-    //Recalculate height of slider — desktop only. On mobile CSS sets a compact fixed height; the inline
-    //vh calc measures a desktop layout and blows up on a narrow screen (and that broken box is what
-    //throws Swiper's width into the millions of px)
-    if (!window.matchMedia('(max-width: 991px)').matches) {
-        slider.style.height = (100 * sliderNewHeight / window.innerHeight) + "vh"
+function sizeSlider(folder, mobile) {
+    let slider = folder.querySelector('.service-content-slider')
+    if (!slider) return
+    if (mobile) {
+        slider.style.removeProperty('height')
+        return
     }
 
-    let swiper = createFolderSlider(page, slider)
-    let reveal = revealFolderContent(folder)
-    let revealed = false
+    let content = folder.querySelector('.service-content')
+    let right = folder.querySelector('.service-content-right')
+    let name = folder.querySelector('.service-content-name')
+    let style = getComputedStyle(content)
+    let padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    let gap = parseFloat(getComputedStyle(right).rowGap) || 0
+    slider.style.height = Math.max(0, content.clientHeight - padding - gap - name.offsetHeight) + 'px'
+}
 
-    observeFolder(page, folder,
-        () => {
-            if (!revealed) { revealed = true; reveal.play() } //content reveal fires once only
-            if (swiper && swiper.autoplay) swiper.autoplay.start() //autoplay's own delay paces the first move
-        },
-        () => { if (swiper && swiper.autoplay) swiper.autoplay.stop() }
-    )
+export function mountServiceFolders(page, { home = false } = {}) {
+    let wrapper = page.container.querySelector('.services-sticky-wrapper')
+    let folders = [...page.container.querySelectorAll('.services-sticky-container')]
+    if (!wrapper || !folders.length) return
+
+    //Count projects before removing the Webflow collection wrapper.
+    setupServiceFolders(page.container)
+    wrapper.querySelector('.w-dyn-list')?.remove()
+    let states = new Map()
+    let observer = page.addObserver(new IntersectionObserver(entries => {
+        updateVisibleFolders(states, entries)
+    }, { threshold: [0, 0.05, 0.1, 0.2] }))
+
+    for (let folder of folders) {
+        wrapper.append(folder)
+        states.set(folder, prepareFolder(page, folder))
+        observer.observe(folder)
+    }
+
+    updateFolderImages(states, 0)
+    page.ctx.add(() => {
+        let width = wrapper.clientWidth
+        let refreshLines = () => {
+            if (width === wrapper.clientWidth) return
+            width = wrapper.clientWidth
+            for (let [folder, state] of states) {
+                state.animation?.revert()
+                state.animation = null
+                state.reveal = null
+                if (!state.revealed) prepareReveal(folder, state)
+            }
+        }
+        ScrollTrigger.addEventListener('refreshInit', refreshLines)
+        let media = gsap.matchMedia()
+        media.add('(min-width: 992px)', () => pinFolders(page, wrapper, folders, home))
+        media.add(MOBILE_QUERY + ' and (prefers-reduced-motion: no-preference)', () => {
+            for (let folder of folders.slice(1)) {
+                gsap.fromTo(folder, { y: 0 }, {
+                    y: () => -PARALLAX_REM * parseFloat(getComputedStyle(document.documentElement).fontSize),
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: folder,
+                        start: 'top bottom',
+                        end: 'top center',
+                        scrub: true,
+                        invalidateOnRefresh: true
+                    }
+                })
+            }
+        })
+        return () => {
+            ScrollTrigger.removeEventListener('refreshInit', refreshLines)
+            media.revert()
+            for (let state of states.values()) state.animation?.revert()
+        }
+    })
+}
+
+function prepareFolder(page, folder) {
+    sizeSlider(folder, window.matchMedia(MOBILE_QUERY).matches)
+    let slider = folder.querySelector('.service-content-slider')
+    let swiper = slider && createFolderSlider(page, slider)
+    let images = [...folder.querySelectorAll('.service-content-slider .swiper-slide img')].map(image => ({
+        image, source: image.getAttribute('src'), candidates: image.getAttribute('srcset')
+    }))
+    let state = { swiper, images, loaded: true, visible: false, revealed: false }
+    prepareReveal(folder, state)
+    return state
+}
+
+function prepareReveal(folder, state) {
+    state.animation = gsap.context(() => {
+        state.reveal = revealFolderContent(folder)
+    }, folder)
+}
+
+function updateFolderImages(states, frontIndex) {
+    let index = 0
+    for (let state of states.values()) {
+        let needed = Math.abs(index++ - frontIndex) <= 1
+        if (state.loaded === needed) continue
+        state.loaded = needed
+        for (let { image, source, candidates } of state.images) {
+            if (needed) {
+                if (candidates) image.setAttribute('srcset', candidates)
+                if (source) image.setAttribute('src', source)
+            } else {
+                image.removeAttribute('srcset')
+                image.removeAttribute('src')
+            }
+        }
+    }
+}
+
+function updateVisibleFolders(states, entries) {
+    for (let entry of entries) {
+        let state = states.get(entry.target)
+        state.visible = window.matchMedia(MOBILE_QUERY).matches
+            ? entry.isIntersecting && entry.intersectionRect.height >= 0.2 * Math.min(entry.boundingClientRect.height, entry.rootBounds?.height || window.innerHeight)
+            : entry.intersectionRatio >= 0.2
+        if (state.visible && !state.revealed) {
+            state.revealed = true
+            state.reveal.play()
+        }
+    }
+
+    //Stacked folders still intersect behind the front folder.
+    let front
+    for (let state of states.values()) {
+        if (state.visible) front = state
+    }
+    if (front) updateFolderImages(states, [...states.values()].indexOf(front))
+    for (let state of states.values()) {
+        let autoplay = state.swiper?.autoplay
+        if (!autoplay || !state.swiper.params.loop) continue
+        if (state === front && !autoplay.running) autoplay.start()
+        if (state !== front && autoplay.running) autoplay.stop()
+    }
 }
 
 //Folder image slider with a custom cursor. Loop/autoplay only when there's more than one slide.
@@ -60,10 +164,9 @@ function createFolderSlider(page, sliderContainer) {
 
     let swiper = new Swiper(swiperElement, {
         modules: [Navigation, Pagination, Autoplay],
-        //Recompute slide sizes if the container's box changes after init (mobile CSS settling, folder
-        //moved into place) — otherwise Swiper can bake a stale width and the slides never correct
-        observer: true,
-        observeParents: true,
+        //Parent transforms change on every scroll frame. Only watch actual size changes.
+        resizeObserver: true,
+        lazyPreloadPrevNext: 1,
         loop: multiple,
         snapToSlideEdge: true,
         speed: 400,
@@ -154,29 +257,79 @@ function createFolderSlider(page, sliderContainer) {
     return swiper
 }
 
-//Fire onEnter/onLeave when a folder crosses into/out of view (lower threshold = fires earlier)
-function observeFolder(page, folder, onEnter, onLeave, threshold = 0.2) {
-    let active = false
+//Folder Travel
+function pinFolders(page, wrapper, folders, home) {
+    let button = document.querySelector('.booking_button')
+    let mobile = window.matchMedia(MOBILE_QUERY)
+    let pinTop, distance
+    let snapPoints = []
+    const timeline = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
 
-    let observer = page.addObserver(new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            let inView = entry.intersectionRatio >= threshold
-            if (inView && !active) {
-                active = true
-                onEnter && onEnter()
-            } else if (!inView && active) {
-                active = false
-                onLeave && onLeave()
-            }
+    function measure() {
+        timeline.progress(0, true).clear()
+        let viewportHeight = window.innerHeight
+        let rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize)
+        let tabHeight = parseFloat(getComputedStyle(folders[0]).getPropertyValue('--top-folder-height')) || 0
+        pinTop = viewportHeight * PIN_OFFSET + tabHeight * rootSize
+
+        //The footer can translate the button offscreen. Measure its resting edge.
+        let buttonTop = button?.offsetHeight
+            ? button.getBoundingClientRect().top - (parseFloat(gsap.getProperty(button, 'y')) || 0) - (parseFloat(gsap.getProperty(button, 'yPercent')) || 0) * button.offsetHeight / 100
+            : viewportHeight
+        let limit = buttonTop - BOOKING_CLEARANCE_REM * rootSize - pinTop
+        let isMobile = mobile.matches
+        folders.forEach(folder => sizeSlider(folder, isMobile))
+
+        let steps = folders.map(folder => {
+            if (home) return { folder, travel: 0 }
+            let content = folder.querySelector('.service-content')
+            let targets = isMobile ? [...content.children] : [content.querySelector('.service-content-right')]
+            let folderTop = folder.getBoundingClientRect().top
+            let bottom = Math.max(...targets.map(target =>
+                target.getBoundingClientRect().top - folderTop + Math.max(target.offsetHeight, target.scrollHeight)
+            ))
+            let travel = Math.max(0, bottom - limit)
+            return { folder, targets, travel }
         })
-    }, { threshold: [threshold] }))
 
-    observer.observe(folder)
+        snapPoints.length = 0
+        steps.forEach(({ folder, targets, travel }, index) => {
+            if (index) {
+                timeline.fromTo(folder, { yPercent: 100 }, { yPercent: 0, duration: 1 })
+                //Leave the tab visible. Reversing the timeline restores the body before it is exposed.
+                let body = folders[index - 1].querySelector('.service-content-wrapper')
+                let covered = { opacity: 0 }
+                if ('contentVisibility' in body.style) covered.contentVisibility = 'hidden'
+                timeline.set(body, covered)
+            }
+            if (travel) timeline.fromTo(targets, { y: 0 }, { y: -travel, duration: travel / viewportHeight })
+            snapPoints.push(timeline.duration())
+        })
+        let screens = timeline.duration()
+        distance = viewportHeight * (isMobile ? screens : Math.max(screens, folders.length * (home ? 1 : 2)))
+        if (screens) snapPoints.forEach((point, index) => { snapPoints[index] = point / screens })
+    }
+
+    measure()
+    let trigger = ScrollTrigger.create({
+        trigger: wrapper,
+        animation: timeline,
+        onRefreshInit: measure,
+        invalidateOnRefresh: true,
+        start: () => 'top ' + pinTop + 'px',
+        end: () => '+=' + Math.max(1, distance),
+        scrub: true,
+        pin: true,
+        refreshPriority: 2
+    })
+    let removeSnap = home && setupFolderSnap(page, trigger, snapPoints)
+    return () => {
+        if (removeSnap) removeSnap()
+        folders.forEach(folder => sizeSlider(folder, true))
+    }
 }
 
-//Folder-content reveal — returns a paused timeline. Text elements reveal line-by-line up from a mask;
-//buttons + tags fade/move up. Everything on cubic (power2) easing.
-export function revealFolderContent(folder) {
+function revealFolderContent(folder) {
     let ease = 'power2.out' // cubic
     let tl = gsap.timeline({ paused: true })
 
@@ -234,9 +387,9 @@ export function revealFolderContent(folder) {
 //Input-driven folder snap. ScrollTrigger's built-in snap fires only once the scroller stops, and Lenis'
 //low lerp coasts for a long time — so it snaps late. Instead, step to the next/prev folder on wheel
 //intent and drive it through Lenis. `st` is the pin timeline's ScrollTrigger.
-export function setupFolderSnap(page, st, folderCount) {
+function setupFolderSnap(page, st, snapPoints) {
     let lenis = page.lenis
-    if (folderCount <= 1 || !lenis) return
+    if (snapPoints.length <= 1 || !lenis) return
 
     const THRESHOLD = 500 // accumulated wheel delta needed before committing a step (higher = less eager)
     const SNAP_DURATION = 1.2
@@ -244,22 +397,21 @@ export function setupFolderSnap(page, st, folderCount) {
     let snapping = false
     let accum = 0
     let snapUnlock
-    const snapScroll = (i) => st.start + (i / (folderCount - 1)) * (st.end - st.start)
+    const snapScroll = (point) => st.start + point * (st.end - st.start)
 
-    //Stored on the instance so destroy() can remove it — it lives on window and would
-    //otherwise keep hijacking scroll on other pages after barba swaps the container
-    page.folderWheelHandler = (e) => {
-        if (!st.isActive || snapping) { accum = 0; return }
+    let handleWheel = (event) => {
+        if (!st.isActive || snapping || window.matchMedia(MOBILE_QUERY).matches) { accum = 0; return }
 
-        accum += e.deltaY
+        accum += event.deltaY
         if (Math.abs(accum) < THRESHOLD) return // ignore small scrolls
 
         let dir = Math.sign(accum)
         accum = 0
 
-        let current = Math.round(st.progress * (folderCount - 1))
-        let next = Math.min(Math.max(current + dir, 0), folderCount - 1)
-        if (next === current) return // at an edge — let the page scroll past normally
+        let next = dir > 0
+            ? snapPoints.find(point => point > st.progress + 0.001)
+            : [...snapPoints].reverse().find(point => point < st.progress - 0.001)
+        if (next === undefined) return
 
         snapping = true
         lenis.scrollTo(snapScroll(next), {
@@ -274,5 +426,9 @@ export function setupFolderSnap(page, st, folderCount) {
         snapUnlock = gsap.delayedCall(RELEASE_TIME, () => { snapping = false })
     }
 
-    page.addListener(window, 'wheel', page.folderWheelHandler, { passive: true })
+    window.addEventListener('wheel', handleWheel, { passive: true })
+    return () => {
+        window.removeEventListener('wheel', handleWheel)
+        snapUnlock?.kill()
+    }
 }

@@ -1,10 +1,10 @@
-import { gsap, ScrollTrigger } from '../core/gsap'
+import { gsap, ScrollTrigger, SplitText } from '../core/gsap'
 import { BasePage } from '../core/BasePage'
-import { addLineReveal } from '../core/textReveal'
 
 const INSTAGRAM_BASE_URL = 'https://www.instagram.com/'
 
 //Text Reveal
+const LINE_OFFSET_PERCENT = 140
 const TEXT_REVEAL_START = 'top 60%'
 const FADE_DURATION = 0.6
 const FADE_STAGGER = 0.08
@@ -61,19 +61,25 @@ export class ProjectPage extends BasePage {
   setup() {
     this.ctx.add(() => {
 
-      this.addListener(document, "scroll", (event) => {
-
-        let progress = gsap.utils.mapRange(window.innerHeight, this.projectWrapper.scrollHeight - window.innerHeight, 100, 0, window.scrollY + window.innerHeight)
-
-        this.progressBarElement.style.transform = "translate(-" + progress + "%)"
-
-        let percent = Math.abs(Math.round(progress - 100))
-        if (percent <= 100) { this.progressBarNumber.innerText = percent + "%" }
-
-      })
+      if (this.progressBar && this.progressBarElement && this.projectWrapper) {
+        this.progressBarNumber?.remove()
+        gsap.fromTo(this.progressBarElement, { xPercent: -100, x: 0 }, {
+          xPercent: 0, ease: 'none',
+          scrollTrigger: {
+            trigger: this.projectWrapper, start: 'top top', end: 'bottom bottom', scrub: true
+          }
+        })
+        gsap.to(this.progressBar, {
+          autoAlpha: 0, duration: 0.25,
+          scrollTrigger: {
+            trigger: this.projectWrapper, start: 'bottom bottom', toggleActions: 'play none none reverse'
+          }
+        })
+      }
 
       this.restyleCredits(this.projectSummaryTeamContainer)
 
+      this.setupLiveImage()
       this.runAltTextLogic()
 
       this.revealGridItems()
@@ -88,6 +94,35 @@ export class ProjectPage extends BasePage {
     })
   }
 
+  setupLiveImage() {
+    let image = this.container.querySelector('.project-live-content-image-item')
+    if (!image) return
+
+    let setHalfHeightRatio = () => {
+      if (!image.naturalWidth || !image.naturalHeight) return
+      image.style.setProperty('--live-image-ratio', `${image.naturalWidth} / ${image.naturalHeight / 2}`)
+    }
+
+    if (image.complete) setHalfHeightRatio()
+    else this.addListener(image, 'load', () => {
+      setHalfHeightRatio()
+      if (window.matchMedia('(max-width: 991px)').matches) ScrollTrigger.refresh(true)
+    }, { once: true })
+  }
+
+  addProjectLines(timeline, targets) {
+    let split = new SplitText(targets, {
+      type: 'lines', mask: 'lines', linesClass: 'project-reveal-line'
+    })
+    timeline.from(split.lines, {
+      yPercent: LINE_OFFSET_PERCENT,
+      duration: 0.8,
+      stagger: 0.05,
+      ease: 'power2.out',
+      onComplete: () => split.revert()
+    }, 0)
+  }
+
   //Played once the page is actually visible (after preloader on first load / as the cover lifts on nav)
   revealMainScreen() {
     if (this.mainScreenRevealed) return
@@ -97,7 +132,7 @@ export class ProjectPage extends BasePage {
       let mainScreenTimeline = gsap.timeline({ paused: true })
 
       gsap.set(this.heroLineTargets, { autoAlpha: 1 })
-      if (this.heroLineTargets.length) addLineReveal(mainScreenTimeline, this.heroLineTargets, { position: 0 })
+      if (this.heroLineTargets.length) this.addProjectLines(mainScreenTimeline, this.heroLineTargets)
 
       if (this.heroLabel) {
         mainScreenTimeline.to(this.heroLabel, { autoAlpha: 1, duration: FADE_DURATION, ease: FADE_EASE }, 0)
@@ -131,9 +166,7 @@ export class ProjectPage extends BasePage {
         onEnter: () => this.ctx.add(() => {
           let lineTimeline = gsap.timeline()
           gsap.set(target, { autoAlpha: 1 })
-          let split = addLineReveal(lineTimeline, target, { position: 0 })
-          //Inherited text-indent (concept description) would indent every split line — keep it on line 1 only
-          split.lines.slice(1).forEach((line) => { line.style.textIndent = '0' })
+          this.addProjectLines(lineTimeline, target)
         })
       })
     })

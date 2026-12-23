@@ -1,3 +1,12 @@
+.project-reveal-line-mask {
+    overflow: visible !important;
+    clip-path: inset(-0.2em -0.12em);
+}
+
+.project-concept-description .project-reveal-line-mask:not(:first-of-type) {
+    text-indent: 0;
+}
+
 .project-about-content {
     counter-reset: project-services;
 }
@@ -42,8 +51,21 @@
 }
 
 @media (max-width: 991px) {
+    .project-summary-team::before {
+        left: 0;
+        right: 0;
+    }
+
+    .project-wrapper {
+        overflow-wrap: anywhere;
+    }
+
+    .project-image-content-grid-item-container {
+        max-width: 100%;
+    }
+
     .project-summary-richtext {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -296,5 +318,40 @@
         width: 50%;
         height: auto;
         align-self: flex-end;
+    }
+}
+
+.project-progress-bar-number {
+    display: none;
+}
+
+@media (max-width: 991px) {
+    .project-concept-description .roster-list-table-header-item.is-absolute {
+        position: static;
+    }
+
+    .project-live-experience,
+    .project-live-experience .project-live-content {
+        height: auto;
+        max-height: none;
+    }
+
+    .project-live-content > .project-image-content-grid-item-container {
+        width: 100%;
+        height: auto;
+        flex: none;
+        align-self: center;
+    }
+
+    .project-live-content .project-live-content-image-item {
+        width: 100%;
+        height: auto;
+        aspect-ratio: var(--live-image-ratio, 4 / 3);
+        object-fit: cover;
+    }
+
+    .project-live-content-description {
+        flex: none;
+        width: 100%;
     }
 }

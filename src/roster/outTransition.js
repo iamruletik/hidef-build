@@ -10,10 +10,6 @@ export class ArtistToRosterTransition {
 
     animate() {
 
-        console.log(this.data)
-
-
-
         try {
 
             this.animateList(this.data.next.container)

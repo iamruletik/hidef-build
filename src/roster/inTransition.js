@@ -9,8 +9,6 @@ export class RosterToArtistTransition {
 
     animate() {
 
-        console.log(this.data)
-
         this.animateContent(this.data.next.container)
 
         try {

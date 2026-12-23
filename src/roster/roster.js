@@ -25,7 +25,13 @@ export class RosterPage extends BasePage {
 
         //≤991 has a different design — no floating hover wrapper at all. The whole interaction below is
         //hover-to-reveal, which touch doesn't have anyway, so skip it entirely on mobile.
-        if (window.matchMedia('(max-width: 991px)').matches) return
+        if (window.matchMedia('(max-width: 991px)').matches) {
+            this.container.querySelectorAll('.roster-list-table-content-item img').forEach(image => {
+                image.loading = 'lazy'
+                image.decoding = 'async'
+            })
+            return
+        }
 
         //Not wrapped in this.ctx.add() — createFloatingContainer's gsap.set and showSpecificImage's
         //hover tweens all target the persistent floating wrapper, which survives roster<->artist

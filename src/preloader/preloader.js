@@ -98,7 +98,10 @@ export class Preloader {
       },
       duration: 1,
       ease: 'expo.inOut',
-      onStart: () => { if (onReveal) onReveal() },
+      onStart: () => {
+        this.preloaderWrapper.classList.add('is-revealing')
+        if (onReveal) onReveal()
+      },
       onComplete: () => this.preloaderWrapper.remove(),
     }, "<")
 
@@ -123,7 +126,8 @@ export class Preloader {
 
   calculateCutStart() {
     const hh = H_FACTOR * 100
-    const hw = (window.innerHeight * H_FACTOR * RATIO / window.innerWidth) * 100
+    let { width, height } = this.cutOut.ownerSVGElement.getBoundingClientRect()
+    const hw = ((height || window.innerHeight) * H_FACTOR * RATIO / (width || window.innerWidth)) * 100
 
 
     return {

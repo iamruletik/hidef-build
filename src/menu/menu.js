@@ -120,12 +120,16 @@ export class Menu {
             let split = new SplitText(inner, { type: 'chars' })
             let charHeight = split.chars[0].offsetHeight
 
-            split.chars.forEach((char) => {
+            link._letters = split.chars.map((char) => {
+                let letter = document.createElement('span')
+                letter.style.display = 'inline-block'
+                letter.textContent = char.textContent
+                char.replaceChildren(letter)
                 char.style.display = 'inline-block'
-                char.style.textShadow = `0 ${charHeight}px 0 currentColor`
+                letter.style.textShadow = `0 ${charHeight}px 0 currentColor`
+                return letter
             })
 
-            link._chars = split.chars
             allChars.push(...split.chars)
         })
 
@@ -188,6 +192,11 @@ export class Menu {
         //page (button toggle, same-page link) — navigating away holds the container visible so it
         //never fades out before the transition overlay has covered the screen (see 'transitionCovered')
         const closeMenu = (navigatingAway) => {
+            this.menuLinks.forEach(link => {
+                if (!link._hover?.isActive()) return
+                link._hover.kill()
+                gsap.to(link._letters, { yPercent: 0, duration: 0.2 })
+            })
             this.menuAnimation.reverse()
             if (!navigatingAway) closeContainer()
         }
@@ -243,14 +252,15 @@ export class Menu {
 
         this.menuLinks.forEach((link) => {
 
-            //One-armed-bandit roll — real letter drops down from above into the slot, the double slides out the
-            //bottom (top -> bottom). Rest shows the double (-100), hover lands on the real letter (0)
-            link.addEventListener('mouseenter', (e) => {
-                //Don't let the hover roll steal the letters while the menu itself is animating
-                if (this.menuAnimation.isActive()) return
-                gsap.fromTo(link._chars,
-                    { yPercent: -100 },
-                    { yPercent: 0, stagger: 0.03, ease: 'expo.inOut', overwrite: true }
+            //Hover moves only the inner glyph. The menu owns the outer character.
+            link.addEventListener('mouseenter', () => {
+                if (!menuOpen || this.menuAnimation.isActive() || link._hover?.isActive()) return
+                link._hover = gsap.fromTo(link._letters,
+                    { yPercent: 0 },
+                    {
+                        yPercent: 100, stagger: 0.03, ease: 'expo.inOut',
+                        onComplete: () => gsap.set(link._letters, { yPercent: 0 })
+                    }
                 )
             })
 

@@ -80,3 +80,15 @@
     position: static;
     width: auto;
   }
+
+  @media (max-width: 991px) {
+    .roster-mobile-photo .roster-photo-mobile-image,
+    .artist-mobile-slider-container .swiper-slide img {
+      object-position: center top;
+    }
+  }
+
+.roster-floating-image-wrapper img,
+img.roster-floating-image {
+    object-position: center top;
+}

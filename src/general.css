@@ -27,6 +27,10 @@ p {
   height: 100dvh;
 }
 
+  .is-safari .progressive-blur-wrapper {
+    display: none;
+  }
+
   .progressive-blur-container {
     position: absolute;
     left: 0;
@@ -95,6 +99,7 @@ p {
 
 /* Safari (Apple WebKit) — the #goo SVG filter is a compositor hog here; drop it (.is-safari set in index.js) */
 .is-safari .sticky_container,
+.is-safari .booking_button,
 .is-safari .default-button,
 .is-safari .sticky-fake-container {
   filter: none;
@@ -511,12 +516,23 @@ input:checked+.w-form-label {
 }
 
 @media screen and (max-width: 991px) {
-
-  .hidef-logo-threshold {
-    -webkit-mask-image: url("https://cdn.prod.website-files.com/69976b0d03fbc5565b9d5752/6a68815201c5c14c1db66f60_mobile-logo.svg");
-    mask-image: url("https://cdn.prod.website-files.com/69976b0d03fbc5565b9d5752/6a68815201c5c14c1db66f60_mobile-logo.svg");
+  .hidef_logo .hidef-logo-link.desktop-logo {
+    display: block;
+    width: min(196px, 54vw);
+    height: 2.25rem;
+    transform: none !important;
+    align-self: flex-start;
   }
 
+  .hidef_logo .hidef-logo-link.mobile-logo {
+    display: none;
+  }
+
+  .large_paragraph,
+  .bottom_content-text_container.bottom_content_text-container {
+    font-family: "Helvetica Now", Helvetica, Arial, sans-serif;
+    font-size: 1rem;
+  }
 }
 
 .logo-description-threshold {
@@ -549,4 +565,41 @@ input:checked+.w-form-label {
    Padding gives the clip region room; the mask's negative margin above cancels it out of the layout. */
 .reveal-line {
   padding-block: 0.3em;
+}
+
+@media (max-width: 991px) {
+  .running_line {
+    top: var(--hero-center, 50%);
+    translate: 0 -50%;
+  }
+
+  .event_archive-content_text .event-archive-content-text-bottom {
+    width: min(18rem, 90vw);
+  }
+
+  .event-archive-content-text-bottom .large_paragraph {
+    width: 100%;
+    text-align: center;
+    font-size: min(1rem, 5vw);
+  }
+}
+
+.project-card-line-mask {
+  overflow: visible !important;
+  clip-path: inset(-0.12em -0.12em);
+}
+
+@media (max-width: 991px) {
+  .projects-container-slider .slider_cards {
+    pointer-events: auto;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  .slider_cards .projects-slider-cards-item img {
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
 }

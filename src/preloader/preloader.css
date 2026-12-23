@@ -1,0 +1,36 @@
+.is-safari .preloader-wrapper,
+.is-safari .preloader-wrapper .preloader-container,
+.is-safari .preloader-wrapper .preloader-container > svg {
+    height: 100vh;
+    height: 100lvh;
+    max-height: none;
+}
+
+.is-safari .preloader-container > svg {
+    display: block;
+    width: 100%;
+}
+
+/* The page stays at scroll zero during preload. Paint into Safari's toolbar area
+   in document space so the fixed viewport cannot clip the cover. */
+.is-safari .preloader-wrapper {
+    position: absolute;
+    inset: 0 0 auto;
+    overflow: visible;
+    background-color: currentColor;
+}
+
+.is-safari .preloader-wrapper.is-revealing {
+    background-color: transparent;
+}
+
+.is-safari .preloader-wrapper::after {
+    content: "";
+    position: absolute;
+    top: calc(100% - 1px);
+    left: 0;
+    right: 0;
+    height: calc(10rem + env(safe-area-inset-bottom, 0px));
+    background-color: currentColor;
+    pointer-events: none;
+}

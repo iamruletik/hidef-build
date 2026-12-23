@@ -54,6 +54,7 @@ export class ArtistPage extends BasePage {
             let slide = document.createElement('div')
             slide.classList.add('swiper-slide')
             let img = document.createElement('img')
+            img.loading = 'lazy'
             img.src = image.src
             slide.append(img)
             swiperWrapper.append(slide)
@@ -72,6 +73,7 @@ export class ArtistPage extends BasePage {
             : null
 
         let swiper = new Swiper(swiperEl, {
+            lazyPreloadPrevNext: 1,
             modules: [Navigation, Pagination, Autoplay],
             loop: multiple,
             snapToSlideEdge: true,

@@ -1,8 +1,8 @@
 import { gsap, ScrollTrigger } from './core/gsap'
 import { createViews } from './core/PageRegistry'
+import { FrameMonitor } from './core/FrameMonitor'
 import barba from '@barba/core'
-import discomodel from './glb/discoball_compressed_new.glb'
-import hdri from './glb/output_lowres.hdr'
+import discomodel from './glb/discoball_rebuild.glb'
 import './fluid.css'
 import './general.css'
 import './templates.css'
@@ -36,6 +36,29 @@ import { Disco } from './main/discoball'
 import { Footer } from './footer/footer'
 import './footer/footer.css'
 
+//Full-size WebP fallbacks for older Safari and incoming Barba pages.
+let legacyImages = require.context('../textures/legacy', false, /\.webp$/)
+let fallbackPaths = new Set(legacyImages.keys())
+function recoverImage(image) {
+    if (!(image instanceof HTMLImageElement)) return
+    let id = image.src.match(/\/([a-f0-9]{24})_[^/]+\.avif(?:\?.*)?$/i)?.[1]
+    if (!id || !fallbackPaths.has('./' + id + '.webp')) return
+    image.removeAttribute('srcset')
+    image.src = legacyImages('./' + id + '.webp')
+}
+
+function recoverFailedImages(container) {
+    container.querySelectorAll('img[src*=".avif"]').forEach(image => {
+        if (image.complete && !image.naturalWidth) recoverImage(image)
+    })
+}
+
+document.addEventListener('error', event => recoverImage(event.target), true)
+recoverFailedImages(document)
+
+if (new URLSearchParams(location.search).get('fps') === '1') {
+    new FrameMonitor().setup()
+}
 
 // Don't let the browser restore scroll on reload/back — we control it
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
@@ -87,8 +110,7 @@ let footer = new Footer()
 footer.setup(lenis)
 
 let discoball = new Disco()
-let discoScene = downloadDiscoModel(discomodel)
-downloadHDRI(hdri)
+startDisco()
 
 
 let menuEvents = {
@@ -122,13 +144,13 @@ document.addEventListener('menuOpened', () => {
         onReverseComplete: () => {
             toggleStackedSliderCards(1)
             menuTimeline.kill()
-            console.log(menuTimeline)
         }
     })
     discoball.animateToMenu(menuTimeline)
     toggleStackedSliderCards(0)
 
-    runningLineMenuTl = animateRunningLine(document.querySelector('.running_line'), 'hide')
+    runningLineMenuTl?.kill()
+    runningLineMenuTl = animateRunningLine(document.querySelector('.running_line'), 'menu')
 
     console.log('Menu Opened')
 })
@@ -146,6 +168,8 @@ document.addEventListener('menuClosed', () => {
 //whatever comes next just picks up from wherever the ball is already sitting
 document.addEventListener('menuNavigatingClose', () => {
     if (menuTimeline) menuTimeline.pause().kill()
+    runningLineMenuTl?.kill()
+    runningLineMenuTl = null
 })
 
 let defaultTransititonContainer = createTransitionContainer()
@@ -168,7 +192,7 @@ let { views: pageViews, instances: pageInstances } = createViews([
             //Everything that should be SEEN happens in the ball-intro's onComplete — i.e. the moment
             //the cover comes off. The `after` hook runs while the cover is still up and it stays up for
             //the whole 1.5s ball intro, so revealing there just burns the animation behind the cover
-            discoball.scrollHomeAnimation(() => {
+            discoball.scrollHomeAnimation(data.next.container, () => {
                 defaultTransititonContainer.remove()
                 defaultTransititonContainer = createTransitionContainer()
 
@@ -232,7 +256,9 @@ let { views: pageViews, instances: pageInstances } = createViews([
 //registration order, so this being registered later meant pages could measure against stale scroll
 //left over from the previous page, causing scroll-triggered reveals to snap instead of animate
 barba.hooks.beforeEnter((data) => {
-    lenis.scrollTo(0, { immediate: true })
+    recoverFailedImages(data.next.container)
+    footer.setHomeLayout(data.next.container)
+    lenis.scrollTo(0, { immediate: true, force: true })
 
     //Hide main's incoming container while the ball does its 1.5s intro — the running line sits above
     //the transition cover, so its at-rest state would show before its reveal. Shown again at cover-lift
@@ -268,7 +294,7 @@ barba.init({
             },
             leave(data) {
                 console.log("LEAVING ROSTER")
-                lenis.scrollTo(0, { immediate: true })
+                lenis.scrollTo(0, { immediate: true, force: true })
                 discoball.animateToHeader()
                 //No overlay here to hide behind — if the menu triggered this, its container needs to
                 //actually play its close animation now, not stay held open waiting for a cover
@@ -293,7 +319,7 @@ barba.init({
             },
             leave(data) {
                 console.log("LEAVING ARTIST")
-                lenis.scrollTo(0, { immediate: true })
+                lenis.scrollTo(0, { immediate: true, force: true })
                 discoball.animateToHeader()
                 //No overlay here to hide behind — if the menu triggered this, its container needs to
                 //actually play its close animation now, not stay held open waiting for a cover
@@ -315,7 +341,6 @@ barba.init({
             before(data) { console.log("BEFORE") },
             beforeLeave(data) {
                 console.log("BEFORE LEAVE")
-                console.log(data)
             },
             //Overlay covers the screen HERE, while the old container is still mounted and visible —
             //so the user sees the transition cover immediately on click, never a bare/stuck old page.
@@ -344,7 +369,8 @@ barba.init({
                             //(destroyHomeAnimation) — reuse that same timeline instead of starting a second,
                             //concurrent one on the same properties (they'd fight over scene.position/plane.scale)
                             let ballTimeline = data.current.namespace === 'main' ? discoball.headerTimeline : discoball.animateToHeader()
-                            ballTimeline.eventCallback('onComplete', startCover)
+                            if (!ballTimeline || ballTimeline.progress() === 1) startCover()
+                            else ballTimeline.eventCallback('onComplete', startCover)
                         } else {
                             startCover()
                         }
@@ -361,7 +387,7 @@ barba.init({
             after: (data) => {
                 return new Promise(resolve => {
                     console.log("ENTER")
-                    lenis.scrollTo(0, { immediate: true })
+                    lenis.scrollTo(0, { immediate: true, force: true })
                     //Check if Roster Slider still exist
                     let rosterSlider = document.querySelector('.roster-floating-image-wrapper')
 
@@ -376,7 +402,7 @@ barba.init({
                     } else {
                         //Prime the page intro as the overlay begins lifting — snap-to-hidden stays behind the overlay,
                         //then it animates in as the page is revealed (no settled-then-animate flicker)
-                        enterAnimation(data.current.container, defaultTransititonContainer, resolve, () => revealPageContent(data.next.container))
+                        enterAnimation(data.next.container, defaultTransititonContainer, resolve, () => revealPageContent(data.next.container))
                         footer.update()
 
                         //Reveal the running line as the overlay lifts (first load is handled by the preloader)
@@ -471,7 +497,8 @@ function leaveAnimation(barbaContainer, transitionContainer, resolve) {
 //DEFAULT BARBA ENTER ANIMATION
 function enterAnimation(barbaContainer, transitionContainer, resolve, onReveal) {
     let enter = gsap.timeline()
-    enter.from(barbaContainer, { y: 100, autoAlpha: 0 })
+    //A transformed main becomes the containing block for fixed pins.
+    enter.from(barbaContainer, { autoAlpha: 0 })
     enter.to(transitionContainer, {
         yPercent: -100,
         ease: "expo.inOut",
@@ -490,7 +517,12 @@ function animateRunningLine(runningLine, direction) {
     let icons = runningLine.querySelectorAll('.icon-svg')
 
     let tl = gsap.timeline()
-    if (direction === 'hide') {
+    if (direction === 'menu') {
+        const EXIT_DURATION = 0.22
+        const EXIT_STAGGER = 0.1
+        tl.to(chars, { yPercent: 120, duration: EXIT_DURATION, stagger: { amount: EXIT_STAGGER }, ease: 'power2.in' })
+        tl.to(icons, { autoAlpha: 0, duration: EXIT_DURATION }, 0)
+    } else if (direction === 'hide') {
         tl.to(chars, { yPercent: 120, stagger: 0.03, ease: "expo.inOut" })
         tl.to(icons, { autoAlpha: 0 }, "<")
     } else {
@@ -533,40 +565,18 @@ function playInitialPageReveal() {
 
 
 //DOWNLOAD ASYNC GLTF MODEL
-async function downloadDiscoModel(url) {
+async function startDisco() {
     try {
-
-        const response = await fetch(url)
-
-        if (response.ok) {
-            console.log('GLTF is Downloaded')
-            const data = await response.arrayBuffer()
-            const scene = await discoball.loadModel(data)
-            preloader.finish(() => { lenis.start(); playInitialPageReveal(); })
-            discoball.run(scene.children[0])
-
-            //Position the ball for the initial page now that it's rendered (subpages start at the header)
-            let namespace = document.querySelector('[data-barba="container"]')?.dataset.barbaNamespace
-            if (namespace !== 'main') discoball.setToHeader()
-
-            return scene
-            // ...do something with the response
-        } else {
-            // Custom message for failed HTTP codes
-            if (response.status === 404) throw new Error('404, Not found');
-            if (response.status === 500) throw new Error('500, internal server error');
-            // For any other server error
-            throw new Error(response.status)
-        }
+        await discoball.load(discomodel)
     } catch (error) {
-        console.error('Fetch', error)
-        // Output e.g.: "Fetch Error: 404, Not found"
+        console.warn('Using static discoball', error)
+        discoball.showPoster()
+    } finally {
+        let namespace = document.querySelector('[data-barba="container"]')?.dataset.barbaNamespace
+        if (namespace !== 'main') discoball.setToHeader()
+        preloader.finish(() => {
+            lenis.start()
+            playInitialPageReveal()
+        })
     }
 }
-
-
-//DOWNLOAD ASYNC HDRI
-async function downloadHDRI(url) {
-    const response = await discoball.loadHDRI(url)
-}
-

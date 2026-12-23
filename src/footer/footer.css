@@ -116,10 +116,100 @@
    NOT transform — footer.js animates this button's transform (yPercent hide), which would wipe a
    translateX(-50%). left/right:0 + margin-inline:auto centers it regardless of its width. */
 @media (max-width: 991px) {
+  .footer-logo-instance-stretched {
+    height: 100%;
+  }
+
   .booking_button {
     left: 0;
     right: 0;
     margin-inline: auto;
     width: fit-content; /* auto width + left/right:0 stretches full-width; fit-content shrinks to content so margin-auto can center it */
   }
+}
+
+@media (max-width: 991px) {
+    .is-safari .contact-form-field-item {
+        font-size: max(16px, 0.875rem);
+    }
+}
+
+@media (max-width: 991px) {
+    .footer-wrapper .footer-content-container {
+        padding-top: 0;
+        gap: 1rem;
+    }
+
+    .footer-wrapper.is-home .footer-content-container {
+        padding-top: 8rem;
+    }
+
+    .footer-wrapper .footer-content-grid,
+    .footer-wrapper .footer-content-bottom {
+        display: contents;
+    }
+
+    .footer-content-middle > .footer-content-column:first-child {
+        display: none;
+    }
+
+    .footer-content-container .footer-content-middle {
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+    }
+
+    .footer-content-middle > .footer-content-column:last-child {
+        order: -1;
+        padding-block: 2rem;
+    }
+
+    .footer-content-middle .footer-link-container {
+        margin-bottom: 0;
+        height: auto;
+    }
+
+    .footer-content-bottom > .footer-content-bottom-right {
+        order: 1;
+        margin-top: 2rem;
+    }
+
+    .footer-content-bottom .footer-content-bottom-links {
+        order: 2;
+        width: 100%;
+        justify-content: space-between;
+        gap: 0;
+    }
+
+    .footer-content-container .footer-logo-container {
+        order: 3;
+    }
+
+    .footer-content-bottom .footer-content-bottom-left {
+        order: 4;
+    }
+
+    .contact-form-container .custom-submit-button,
+    .custom-submit-button .default-button,
+    .custom-submit-button .contact-form-submit-button {
+        width: 100%;
+    }
+
+    .custom-submit-button .text-block {
+        text-align: center;
+    }
+
+    .contact-form-container .contact-form-fields-container {
+        padding-bottom: 1.25rem;
+    }
+
+    .contact-form-fields-container .contact-form-field-group {
+        flex-shrink: 0;
+        height: auto;
+    }
+
+    #Additional-Information {
+        min-height: 10rem;
+        font-size: 1rem;
+    }
 }

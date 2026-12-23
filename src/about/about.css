@@ -26,14 +26,28 @@
     content: "(" counter(category) ") ";
   }
 
-  /* Masked line reveal on about-content-headline-header clips glyph descenders (e.g. "g") without
-     this — scoped to just this headline, separate from the shared .reveal-line (see general.css)
-     used elsewhere, since padding needs differ per element/font-size. */
-  :has(> .about-headline-header-line) {
-    display: block;
-    margin-bottom: -0.1em;
+  .about-headline-header-line-mask,
+  .about-line-mask {
+    overflow: visible !important;
+    clip-path: inset(-0.2em -0.15em);
   }
 
-  .about-headline-header-line {
-    padding-bottom: 0.1em;
+  .wheel-content-container .wheel-svg {
+    transform: rotate(var(--wheel-angle, 60deg));
+  }
+
+  @media (max-width: 991px) {
+    .expirience-content-description,
+    .expirience-content-description-element {
+      height: auto;
+      min-height: 0;
+    }
+
+    .quality-content-wrapper .about-quality-image {
+      contain: paint;
+    }
+
+    .wheel-content-container .wheel-svg {
+      transform: translateY(125%) scale(3) rotate(var(--wheel-angle, 60deg));
+    }
   }

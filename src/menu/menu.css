@@ -23,23 +23,13 @@
     opacity: var(--arrow-o, 0);
 }
 
-/* ≤991: the links are short, so left:0 on the link only reaches the link's own start. Anchor the
-   counter to the near-full-width parent instead and push it to the viewport's left gutter. Absolute
-   with ONLY `left` set keeps the element's in-flow vertical position, so each counter stays on its
-   own link's row without needing a per-link `top`. */
 @media (max-width: 991px) {
-    .menu-content-links-container {
-        position: relative;
-    }
-
-    .menu-large-link {
-        position: static;
-    }
-
     .menu-large-link::after {
-        position: absolute;
-        left: 1.25rem;
-        padding-top: 0;
+        content: none;
+    }
+
+    .menu-content-contacts-socials {
+        display: contents;
     }
 }
 
@@ -54,5 +44,23 @@
     .menu-mail-link .link-element>div:not(.link-element-arrow)::before {
         content: "EMAIL";
         font-size: 1rem;
+    }
+}
+
+/* Clip the moving background and backdrop filter together. */
+.is-safari .menu_button .default-button {
+    border-radius: 0;
+    clip-path: inset(0 round .25rem);
+}
+
+@media (max-width: 991px) {
+    .menu-content-contacts {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        justify-items: start;
+    }
+
+    .menu-content-contacts-socials > :last-child {
+        justify-self: end;
     }
 }
